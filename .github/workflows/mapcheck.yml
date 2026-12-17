@@ -1,0 +1,30 @@
+name: mapcheck
+on: workflow_dispatch
+permissions: {}
+jobs:
+  mac:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26, part: 1}
+          - {os: macos-26, part: 2}
+          - {os: macos-26, part: 3}
+          - {os: macos-15, part: 1}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sw_vers; uname -m
+          test "$(shasum -a 256 mapcheck | cut -c1-64)" = 090e1ba1cd9f7f9a41274062d931acc1756dc6ba2ecad202a67fe8da3d038f69
+          chmod +x mapcheck
+          mkdir work
+          for i in $(seq 1 20); do
+            r=2; [ $i = 20 ] && r=60
+            echo "run $i"
+            python3 watch.py --elsewhere --sec 60 --gb 1.5 --rest $r -- ./mapcheck work/f$i || { echo "STOPPED at run $i with $?"; cat canary-output.txt; exit 1; }
+            cat canary-output.txt
+          done
+          [ -z "$(ls -A work)" ] || { echo "LEFT BEHIND"; ls -la work; exit 1; }
+          echo "ALL 20 GOOD"

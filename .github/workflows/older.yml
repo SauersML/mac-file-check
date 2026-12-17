@@ -1,5 +1,5 @@
 name: older
-on: [push, workflow_dispatch]
+on: workflow_dispatch
 permissions: {}
 jobs:
   mac:
@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14]
+        os: [macos-15]
     steps:
       - uses: actions/checkout@v5
       - run: |
