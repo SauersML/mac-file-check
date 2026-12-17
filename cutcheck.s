@@ -21,7 +21,7 @@
 .set PG, 16384
 .set BUF, 65536
 .set EXTRA, 208608                      // 12 pages and 12000 bytes
-.set APPEND, 100000
+.set APPEND, 98304                      // six pages
 .set OLD, 1
 .set NEW, 2
 .set MAKE, 0x602                        // O_RDWR | O_CREAT | O_TRUNC
