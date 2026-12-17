@@ -1,0 +1,37 @@
+name: cut-26
+on:
+  push:
+    branches: [cutcheck]
+    paths: [.github/workflows/cut-26.yml]
+permissions: {}
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v5
+        with: {ref: cutcheck}
+      # The newest state of this branch, looked at every 20 seconds until it can be built.
+      - name: wait for the program and build it
+        timeout-minutes: 17
+        run: |
+          sw_vers; uname -m
+          for i in $(seq 1 45); do
+            git fetch -q origin cutcheck && git reset -q --hard FETCH_HEAD
+            if [ -f build.sh ] && sh build.sh; then
+              git log -1 --format='built from %h'
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
+      - name: all rounds
+        timeout-minutes: 45
+        run: sh rounds.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutcheck-26
+          path: |
+            cutcheck
+            rounds.txt
