@@ -1,0 +1,15 @@
+name: asm
+on:
+  push:
+    branches: [cutcheck-asm]
+permissions: {}
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          clang --version | head -1
+          clang --target=arm64-apple-macos14 -c cutcheck.s -o cutcheck.o
+          for n in llvm-nm $(ls /usr/bin/llvm-nm-* 2>/dev/null); do command -v $n && $n -u cutcheck.o && break; done
