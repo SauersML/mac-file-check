@@ -1,0 +1,25 @@
+name: older
+on: [push, workflow_dispatch]
+permissions: {}
+jobs:
+  mac:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14]
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sw_vers; uname -m
+          test "$(shasum -a 256 filecheck | cut -c1-64)" = 0a6e3ba898a79bd7913062a3190dbf9b5066733d3b3b56f5856130b9e3328784
+          chmod +x filecheck
+          mkdir work
+          for i in $(seq 1 20); do
+            r=2; [ $i = 20 ] && r=60
+            echo "run $i"
+            python3 watch.py --elsewhere --sec 60 --gb 1.5 --rest $r -- ./filecheck work/f$i || { echo "STOPPED at run $i with $?"; cat canary-output.txt; exit 1; }
+            cat canary-output.txt
+          done
+          echo "ALL 20 GOOD"

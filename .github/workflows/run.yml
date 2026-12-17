@@ -1,5 +1,5 @@
 name: run
-on: [push, workflow_dispatch]
+on: workflow_dispatch
 permissions: {}
 jobs:
   mac:
