@@ -12,7 +12,7 @@ def say(text):
 
 
 os.makedirs('work', exist_ok=True)
-runs = [(r, m) for _ in range(times) for m in (0, 300) for r in range(1, 6)]
+runs = [(r, m) for _ in range(times) for m in (0, 0, 0, 0, 0, 300) for r in range(1, 7)]
 slow, bad = (0.0, 'none'), []
 for n, (r, m) in enumerate(runs, 1):
     name = 'round %d, %s' % (r, '300 MB' if m else 'small')

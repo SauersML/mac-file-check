@@ -11,6 +11,7 @@
 //      and written into that very page
 //   4  one thread flushes the file all the time, while the other cuts and writes
 //   5  killed right after the cut, with the file mapped, and the next one goes on
+//   6  cut while another process has it mapped, too, which reads behind the new end
 //
 // All rounds but 3 go twice: with a tail of 40000 bytes, and with half of the file.
 // Each word says where it is in the file, and whether it is from before the cut.
@@ -591,6 +592,13 @@ Lsave_done:
     mov     w0, #0
     bl      __exit
 Lchild_wait:
+    mov     x1, x20
+    bl      child_ends
+    OUT
+
+// child_ends(process, status): waits for it, and it has to end like that
+    FN      child_ends
+    mov     x20, x1
     sub     sp, sp, #16
     str     xzr, [sp]
     mov     x1, sp
@@ -857,6 +865,118 @@ Lfour_done:
     bl      again
     OUT
 
+// Two processes that take turns. The number of the turn is behind the one of the step.
+
+// turn_is(number): from now on
+    .p2align 2
+turn_is:
+    GET     x9, v_step
+    add     x9, x9, #8
+    stlr    x0, [x9]
+    ret
+
+// turn_wait(number): until it is that far, but a minute at most
+//   x19 number   x20 how often still
+    FN      turn_wait
+    mov     x19, x0
+    mov     x20, #60000
+Lturn_look:
+    GET     x9, v_step
+    add     x9, x9, #8
+    ldar    x9, [x9]
+    cmp     x9, x19
+    b.hs    Lturn_come
+    mov     w0, #1000
+    bl      _usleep
+    subs    x20, x20, #1
+    b.ne    Lturn_look
+    cmp     x20, #1
+    SAME    "the other process doesn't answer"
+Lturn_come:
+    OUT
+
+// second(): has the file mapped while the other one cuts it
+//   x19 fd   x20 cut   x21 size   x22 end
+    FN      second
+    GET     x20, v_cut
+    GET     x21, v_size
+    GET     x22, v_end
+    SAY     "another process opens it, maps 1 TiB from its beginning on, and reads it"
+    bl      window_open
+    mov     x19, x0
+    LOOK    #0, x21, OLD
+    mov     x0, #1
+    bl      turn_is
+    mov     x0, #2
+    bl      turn_wait
+    SAY     "the other process reads behind the new end, and all that is left"
+    bl      touch
+    LOOK    #0, x20, OLD
+    mov     x0, #3
+    bl      turn_is
+    mov     x0, #4
+    bl      turn_wait
+    SAY     "the other process maps those pages again, and reads the new words"
+    mov     x0, x19
+    bl      window_back
+    LOOK    #0, x20, OLD
+    LOOK    x20, x22, NEW
+    mov     x0, x19
+    bl      window_close
+    OUT
+
+//   x19 fd   x20 cut   x21 size   x22 end   x23 the other process
+    FN      round_6
+    bl      make
+    GET     x20, v_cut
+    GET     x21, v_size
+    GET     x22, v_end
+    mov     x0, #0
+    bl      turn_is
+    bl      _fork
+    FINE    "fork"
+    cbnz    w0, Lsix_first
+    bl      second
+    mov     w0, #0
+    bl      __exit
+Lsix_first:
+    mov     w23, w0
+    mov     x0, #1
+    bl      turn_wait
+    SAY     "open it, map it, and read it to its end"
+    bl      window_open
+    mov     x19, x0
+    LOOK    #0, x21, OLD
+    SAY     "cut the file while both have it mapped, and flush the cut"
+    mov     x0, x19
+    mov     x1, x20
+    bl      file_cut
+    mov     x0, x19
+    bl      full
+    mov     x0, #2
+    bl      turn_is
+    mov     x0, #3
+    bl      turn_wait
+    SAY     "write there again, from the stack, read it, and flush it"
+    mov     x0, x19
+    mov     x1, x20
+    mov     x2, x22
+    mov     x3, #NEW
+    bl      fill
+    LOOK    x20, x22, NEW
+    mov     x0, x19
+    bl      full
+    mov     x0, #4
+    bl      turn_is
+    mov     x0, x23
+    mov     x1, #0
+    bl      child_ends
+    SAY     "close it"
+    mov     x0, x19
+    bl      window_close
+    bl      again
+    OUT
+
 // ----------------------------------------------------------------- the beginning
 
 // joined(to, from, end)
@@ -970,6 +1090,9 @@ Lnumber_done:
     b.eq    Lmain_turns
     AT      x9, round_5
     cmp     x21, #5
+    b.eq    Lmain_turns
+    AT      x9, round_6
+    cmp     x21, #6
     b.ne    Lmain_usage
 Lmain_turns:
     mov     x10, x9
@@ -996,7 +1119,7 @@ Lmain_done:
     mov     w0, #0
     OUT
 Lmain_usage:
-    WORDS   "cutcheck PATH ROUND MIB, with a ROUND from 1 to 5\n"
+    WORDS   "cutcheck PATH ROUND MIB, with a ROUND from 1 to 6\n"
     bl      put
     mov     w0, #2
     OUT
